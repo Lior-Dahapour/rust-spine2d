@@ -29,10 +29,22 @@ examples from your own checkout of
 |---|---|
 | [`spine2d-core`](crates/spine2d-core) | The runtime: skeletons, skins, attachments, all timelines, `AnimationState`, atlas parser, JSON and binary loaders, and the IK, transform, path, physics and slider constraints. No engine dependency. |
 | [`spine2d-render`](crates/spine2d-render) | Turns a posed skeleton into batched draw data, with clipping, blend modes, two-color tint and bounding boxes. |
-| [`spine2d-ecs`](crates/spine2d-ecs) | Engine-independent systems on `bevy_ecs`: components and the generic systems that animate, pose and drive skeletons, over a `SpineResource` trait that says where the skeleton data lives. The Godot extension runs on it. |
+| [`spine2d-ecs`](crates/spine2d-ecs) | Engine-independent systems on `bevy_ecs`: components and the generic systems that animate, pose and drive skeletons, over a `SpineResource` trait that says where the skeleton data lives. The Godot extension and the Bevy plugin run on it. |
 | [`spine2d-godot`](crates/spine2d-godot) | Godot 4.5+ extension with a `SpineSprite` node. See its [README](crates/spine2d-godot/README.md). |
+| [`spine2d-bevy`](crates/spine2d-bevy) | Bevy 0.19 plugin: spawn a `SpineSprite` and it is animated and drawn. See its [README](crates/spine2d-bevy/README.md). |
 
-A Bevy plugin on top of `spine2d-ecs` is not published yet.
+## Bevy
+
+The Bevy plugin is not on crates.io. Use it as a git dependency, and pin a commit so a later change
+cannot break your build:
+
+```toml
+spine2d-bevy = { git = "https://github.com/Lior-Dahapour/rust-spine2d", rev = "<commit>" }
+```
+
+The `showcase` example (`cargo run -p spine2d-bevy --example showcase`) plays the animations of the
+Spine example skeletons. It needs your own copy of the spine-runtimes examples, which are not part of
+this repository: see the [README](crates/spine2d-bevy/README.md).
 
 ## Platforms
 

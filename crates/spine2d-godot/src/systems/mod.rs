@@ -5,4 +5,6 @@ pub mod follow;
 pub mod queue;
 pub mod render;
 pub mod signals;
+pub mod spawn;
+pub mod stages;
 pub mod steps;

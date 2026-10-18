@@ -29,8 +29,9 @@
 
 //! The components that make up a skeleton entity.
 //!
-//! Create an entity with [`crate::spawn_skeleton`], which adds the pose, the animation state and
-//! the command queue. Components only hold data; the systems in [`crate::systems`] do the work.
+//! An engine integration creates the components of a skeleton entity: the pose, the animation state
+//! and the key of its data. Components only hold data; the functions and systems in
+//! [`crate::systems`] and the engine's own loop do the work.
 
 use bevy_derive::{Deref, DerefMut};
 use bevy_ecs::component::Component;
@@ -39,7 +40,7 @@ use smol_str::SmolStr;
 use spine2d_core::{AnimationState, BoneId, BonePose, Skeleton, SkeletonData, SlotId};
 use spine2d_render::Bounds;
 
-/// What a skeleton does when it first appears, passed to [`crate::spawn_skeleton`].
+/// What a skeleton does when it first appears, read by the engine integration that creates it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SpineInitial {
     /// Name of the skin to show. The default skin is used when `None`.
@@ -58,9 +59,31 @@ pub struct SpineData<K: Send + Sync + 'static>(pub K);
 #[derive(Component, Debug, Deref, DerefMut)]
 pub struct SpineSkeleton(pub(crate) Skeleton);
 
+impl SpineSkeleton {
+    /// A skeleton component around `skeleton`, which should be [detached]: the data it was made
+    /// from stays where [`SpineResource`] finds it.
+    ///
+    /// [detached]: Skeleton::detached
+    /// [`SpineResource`]: crate::SpineResource
+    pub fn new(skeleton: Skeleton) -> Self {
+        SpineSkeleton(skeleton)
+    }
+}
+
 /// The animation state of an entity: its tracks, queued animations and mixing.
 #[derive(Component, Deref, DerefMut)]
 pub struct SpineAnimation(pub(crate) AnimationState);
+
+impl SpineAnimation {
+    /// An animation component around `state`, which should be [detached]: the mix settings and
+    /// data it needs stay where [`SpineResource`] finds them.
+    ///
+    /// [detached]: AnimationState::detached
+    /// [`SpineResource`]: crate::SpineResource
+    pub fn new(state: AnimationState) -> Self {
+        SpineAnimation(state)
+    }
+}
 
 /// The bounding box of what the skeleton draws, in skeleton space. Add it to a skeleton entity to
 /// have it kept up to date; skeletons without it pay nothing.
@@ -147,7 +170,7 @@ impl SpineFollower {
 /// this component, as the engine's own object moves.
 ///
 /// Spawn it with [`bevy_ecs::hierarchy::ChildOf`] pointing at the skeleton entity and change
-/// [`SpineDriver::transform`] whenever the object moves. The `drive_bones` system places the bone
+/// [`SpineDriver::transform`] whenever the object moves. The engine integration places the bone
 /// in the `Transforms` stage, after the animation posed it and before the world transforms are
 /// computed, so the animation's own pose of that bone is replaced.
 #[derive(Component, Clone, Debug, PartialEq)]
@@ -179,8 +202,8 @@ fn bone_transform(pose: &BonePose) -> Affine2 {
     )
 }
 
-/// A step a skeleton takes at this frame because one was requested with
-/// [`crate::systems::begin_step`]. Removed at the end of the frame.
+/// A step a skeleton takes at this frame because one was requested. The engine integration adds it
+/// and [`crate::systems::clear_steps`] removes it at the end of the frame.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct SpineStep {
     delta: f32,

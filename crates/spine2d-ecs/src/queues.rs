@@ -29,7 +29,6 @@
 
 //! How a skeleton is controlled and observed.
 //!
-//! A [`SpineCommand`] changes what a skeleton plays; how an engine queues commands is up to it.
 //! What a skeleton did comes back as [`SpineEvent`]s in the world's [`SpineEventChannel`], which
 //! the engine integration drains.
 
@@ -38,41 +37,6 @@ use bevy_ecs::resource::Resource;
 use crossbeam_channel::{Receiver, Sender};
 use smol_str::SmolStr;
 use spine2d_core::{AnimationState, EntryId, Event, EventType};
-
-/// A change to what a skeleton plays. Applied in order, before the animation advances.
-#[derive(Clone, Debug, PartialEq)]
-pub enum SpineCommand {
-    /// Plays an animation now, replacing whatever is on the track.
-    SetAnimation {
-        track: usize,
-        name: SmolStr,
-        looping: bool,
-    },
-    /// Plays an animation after the ones already on the track, `delay` seconds after the last one
-    /// ends (a delay of 0 or less is relative to when the last one would complete).
-    AddAnimation {
-        track: usize,
-        name: SmolStr,
-        looping: bool,
-        delay: f32,
-    },
-    /// Mixes the track out to nothing over `mix_duration` seconds.
-    SetEmptyAnimation { track: usize, mix_duration: f32 },
-    /// Mixes the track out to nothing after the queued animations.
-    AddEmptyAnimation {
-        track: usize,
-        mix_duration: f32,
-        delay: f32,
-    },
-    /// Stops the track at once, leaving the pose as it is.
-    ClearTrack { track: usize },
-    /// Stops every track at once.
-    ClearTracks,
-    /// Shows a skin by name, or the default skin for `None`.
-    SetSkin(Option<SmolStr>),
-    /// Resets bones and slots to the setup pose.
-    SetupPose,
-}
 
 /// What happened to an animation.
 #[derive(Clone, Debug, PartialEq)]
@@ -174,7 +138,8 @@ impl Default for SpineEventChannel {
 
 impl SpineEventChannel {
     /// Makes `state` report its events as coming from `entity`, replacing any listener it has.
-    pub(crate) fn listen(&self, state: &mut AnimationState, entity: Entity) {
+    /// Call it before the state is put on the entity, so no event is missed.
+    pub fn listen(&self, state: &mut AnimationState, entity: Entity) {
         let sender = self.sender.clone();
         state.set_listener(move |state, kind, entry, event| {
             if let Some(event) = SpineEvent::from_state(state, kind, entry, event) {

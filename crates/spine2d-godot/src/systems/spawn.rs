@@ -29,15 +29,16 @@
 
 //! Creating a skeleton entity.
 
-use bevy_ecs::entity::Entity;
-use bevy_ecs::system::SystemState;
-use bevy_ecs::world::World;
 use spine2d_core::{AnimationState, Physics, Skeleton};
+use spine2d_ecs::bevy_ecs::entity::Entity;
+use spine2d_ecs::bevy_ecs::system::SystemState;
+use spine2d_ecs::bevy_ecs::world::World;
 use tracing::warn;
 
-use crate::components::{SpineAnimation, SpineCacheStale, SpineData, SpineInitial, SpineSkeleton};
-use crate::queues::SpineEventChannel;
-use crate::resource::SpineResource;
+use spine2d_ecs::{
+    SpineAnimation, SpineCacheStale, SpineData, SpineEventChannel, SpineInitial, SpineResource,
+    SpineSkeleton,
+};
 
 /// Spawns a skeleton entity: its pose and its animation state, with the
 /// initial skin and animation applied, reporting its events through the world's
@@ -45,11 +46,11 @@ use crate::resource::SpineResource;
 ///
 /// The data of the skeleton is read through `R` from the world, under `key`, and stays where it
 /// is: the entity gets a [`SpineData`] with the key and a pose and state that hold no data. Add a
-/// mode marker ([`crate::SpineProcess`] or [`crate::SpinePhysics`]) to the returned entity to have
+/// mode marker ([`spine2d_ecs::SpineProcess`] or [`spine2d_ecs::SpinePhysics`]) to the returned entity to have
 /// a schedule move it. Unknown skin or animation names are logged and skipped.
 ///
 /// Returns `None`, and spawns nothing, if `R` has no data or mix settings under `key`. The world
-/// needs the resources from [`crate::init_spine_resources`].
+/// needs the resources from [`spine2d_ecs::init_spine_resources`].
 pub fn spawn_skeleton<R: SpineResource>(
     world: &mut World,
     key: R::Key,
@@ -84,8 +85,8 @@ pub fn spawn_skeleton<R: SpineResource>(
         .listen(&mut state, entity);
     world.entity_mut(entity).insert((
         SpineData(key),
-        SpineSkeleton(pose),
-        SpineAnimation(state),
+        SpineSkeleton::new(pose),
+        SpineAnimation::new(state),
         SpineCacheStale,
     ));
     Some(entity)

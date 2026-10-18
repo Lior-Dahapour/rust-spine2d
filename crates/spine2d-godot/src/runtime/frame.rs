@@ -4,8 +4,8 @@
 //! The world is closed whenever Godot is called, so a script connected to a signal can freely call
 //! back into its sprite, its bones and its animation state.
 
+use crate::systems::stages::SpineSystems;
 use godot::global::godot_error;
-use spine2d_ecs::SpineSystems;
 
 use crate::resources::callbacks::SpineCallbacks;
 use crate::runtime::world::{self, Frame};

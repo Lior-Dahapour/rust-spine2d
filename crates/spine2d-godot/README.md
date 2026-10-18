@@ -319,10 +319,11 @@ macOS.
 Every sprite is an entity in an ECS world (`bevy_ecs`) that lives on the main thread. The skeleton
 data is not in the sprite: it sits in a store that all sprites of that skeleton share, so changing
 it from a script (a bone's setup pose, a mix time, a constraint's data) is one write that every
-sprite sees. The systems that pose and draw skeletons are the generic ones of the `spine2d-ecs`
-crate, run once per frame in stages: apply the animation state, drive bones from `SpineBoneNode`s
-in drive mode, compute world transforms, build the draw commands, and place the meshes and the
-follower nodes.
+sprite sees. The systems that pose and draw skeletons run once per frame in stages, because the
+extension has to call back into scripts between some of them: apply the animation state, drive
+bones from `SpineBoneNode`s in drive mode, compute world transforms, build the draw commands, and
+place the meshes and the follower nodes. The stages are in `src/systems/stages.rs`; the functions
+they call, and the components, are in the `spine2d-ecs` crate that the Bevy plugin shares.
 
 The objects a script holds (`SpineBone`, `SpineTrackEntry`, `SpineSkeleton`, the constraints, ...)
 are small handles that name an entity or a skeleton data entry and look it up in the world on

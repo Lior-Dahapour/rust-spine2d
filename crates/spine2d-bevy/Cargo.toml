@@ -1,0 +1,45 @@
+[package]
+name = "spine2d-bevy"
+version.workspace = true
+edition.workspace = true
+license-file = "../../LICENSE-SPINE"
+description = "Bevy plugin for the spine2d Spine 4.3 runtime"
+publish = false
+
+[features]
+default = ["render"]
+# Mesh and material output. Without it the crate only needs the ECS, app and asset crates, so
+# animation and events can run headless.
+render = [
+    "bevy/bevy_render",
+    "bevy/bevy_core_pipeline",
+    "bevy/bevy_sprite",
+    "bevy/bevy_sprite_render",
+    "bevy/png",
+]
+
+[dependencies]
+spine2d-core = { path = "../spine2d-core", features = ["external-data"] }
+spine2d-render = { path = "../spine2d-render" }
+spine2d-ecs = { path = "../spine2d-ecs" }
+bevy = { version = "0.19", default-features = false, features = ["bevy_asset", "std"] }
+thiserror = "2"
+bytemuck = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+smol_str = "0.3"
+tracing = "0.1"
+
+[dev-dependencies]
+bevy = { version = "0.19", default-features = false, features = ["bevy_winit", "bevy_log", "bevy_window", "bevy_ui", "bevy_ui_render", "bevy_text", "default_font"] }
+
+[[example]]
+name = "basic"
+required-features = ["render"]
+
+[[example]]
+name = "crowd"
+required-features = ["render"]
+
+[[example]]
+name = "showcase"
+required-features = ["render"]

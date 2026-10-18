@@ -1,0 +1,22 @@
+[package]
+name = "bevy-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Frame-time benchmark and picture check for spine2d-bevy"
+
+# A workspace of its own: the benchmark builds with the release profile below and keeps its own
+# lock file, apart from the crates under crates/.
+[workspace]
+
+[dependencies]
+spine2d-bevy = { path = "../../crates/spine2d-bevy" }
+spine2d-core = { path = "../../crates/spine2d-core" }
+bevy = { version = "0.19", default-features = false, features = ["std", "bevy_asset", "bevy_window", "bevy_winit", "bevy_log"] }
+anyhow = "1"
+thiserror = "2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

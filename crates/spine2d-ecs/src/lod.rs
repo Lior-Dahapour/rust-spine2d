@@ -105,18 +105,15 @@ impl SpineLod {
 
     /// Adds a frame's time. Returns the time to advance by if the skeleton updates on `frame`,
     /// and `None` if it skips it.
-    pub(crate) fn tick(&mut self, delta: f32, frame: u32, entity: Entity) -> Option<f32> {
+    ///
+    /// An engine calls it from its loop over the skeletons, with a frame counter that grows by one
+    /// per frame.
+    pub fn tick(&mut self, delta: f32, frame: u32, entity: Entity) -> Option<f32> {
         self.accumulated += delta;
         self.due = frame
             .wrapping_add(entity.index_u32())
             .is_multiple_of(self.interval);
         self.due.then(|| std::mem::take(&mut self.accumulated))
-    }
-
-    /// The time that has been added but not yet used by an update.
-    #[cfg(test)]
-    pub(crate) fn pending(&self) -> f32 {
-        self.accumulated
     }
 }
 

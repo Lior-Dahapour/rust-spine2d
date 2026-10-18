@@ -1,0 +1,4 @@
+# Spine example art, build output and generated pictures stay out of git.
+/assets/
+/target/
+/pictures/

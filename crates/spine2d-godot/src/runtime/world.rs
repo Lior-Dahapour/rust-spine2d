@@ -19,10 +19,9 @@ use spine2d_ecs::bevy_ecs::entity::Entity;
 use spine2d_ecs::bevy_ecs::schedule::{IntoScheduleConfigs, Schedule};
 use spine2d_ecs::bevy_ecs::world::World;
 use spine2d_ecs::bevy_time::Time;
-use spine2d_ecs::systems::{apply_state, update_state};
 use spine2d_ecs::{
-    add_spine_stage, init_spine_resources, SpineAnimation, SpineCacheStale, SpineData,
-    SpinePhysics, SpineProcess, SpineSkeleton, SpineSystems,
+    init_spine_resources, SpineAnimation, SpineCacheStale, SpineData, SpinePhysics, SpineProcess,
+    SpineSkeleton,
 };
 use thiserror::Error;
 
@@ -35,6 +34,7 @@ use crate::systems::follow::follow_bones;
 use crate::systems::queue::{queue_events, queue_sprites};
 use crate::systems::render::materials::{Materials, TextureAlpha};
 use crate::systems::render::{render_skeletons, RenderStore, SpineRender};
+use crate::systems::stages::{add_spine_stage, apply_state, update_state, SpineSystems};
 use crate::systems::steps::apply_godot_steps;
 
 /// Why the world could not be opened.
@@ -507,8 +507,9 @@ pub fn pose_mut<R>(
 
 #[cfg(test)]
 mod tests {
+    use crate::systems::spawn::spawn_skeleton as spawn;
     use spine2d_core::{Atlas, AtlasAttachmentLoader, SkeletonJson};
-    use spine2d_ecs::{spawn_skeleton as spawn, SpineInitial};
+    use spine2d_ecs::SpineInitial;
 
     use super::*;
 

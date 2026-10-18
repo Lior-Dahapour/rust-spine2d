@@ -19,6 +19,7 @@ use crate::runtime::world::{self, Frame};
 use crate::systems::render::debug::DebugFlags;
 use crate::systems::render::view::SpineView;
 use crate::systems::render::SpineRender;
+use crate::systems::spawn::spawn_skeleton;
 use godot::classes::notify::CanvasItemNotification;
 use godot::classes::object::ConnectFlags;
 use godot::classes::{INode2D, Material, Node2D, Texture2D};
@@ -28,7 +29,7 @@ use spine2d_core::{is_y_down, Physics, Skin};
 use spine2d_ecs::bevy_ecs::entity::Entity;
 use spine2d_ecs::glam::{Affine2, Vec2};
 use spine2d_ecs::systems::{advance_skeleton, set_bone_world_transform};
-use spine2d_ecs::{spawn_skeleton, SpineAnimation, SpineInitial, SpinePhysics, SpineProcess};
+use spine2d_ecs::{SpineAnimation, SpineInitial, SpinePhysics, SpineProcess};
 use spine2d_render::SkeletonBounds;
 use std::sync::Arc;
 
