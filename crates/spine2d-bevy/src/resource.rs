@@ -115,11 +115,19 @@ mod tests {
     #[test]
     fn an_unknown_id_has_no_data() {
         let (mut world, _) = world_with_asset();
+        // The id of an asset that was stored and removed again is certain to name nothing.
+        let missing = {
+            let mut assets = world.resource_mut::<Assets<SkeletonAsset>>();
+            let id = assets
+                .add(SkeletonAsset::for_tests(two_animation_data()))
+                .id();
+            assets.remove(id);
+            id
+        };
         let mut state = SystemState::<BevySource>::new(&mut world);
 
         let source = state.get(&world).expect("the assets resource exists");
 
-        let missing = AssetId::<SkeletonAsset>::invalid();
         assert!(BevySource::skeleton_data(&source, missing).is_none());
     }
 }

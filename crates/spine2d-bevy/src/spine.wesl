@@ -1,14 +1,11 @@
-#import bevy_sprite::sprite_view_bindings::view
+@if(TONEMAP_IN_SHADER)
+import bevy_core_pipeline::tonemapping;
+@if(SRGB_OUTPUT)
+import bevy_render::color_operations::linear_to_srgb;
+@if(OKLAB_OUTPUT)
+import bevy_render::color_operations::linear_rgb_to_oklab;
 
-#ifdef TONEMAP_IN_SHADER
-#import bevy_core_pipeline::tonemapping
-#endif
-#ifdef SRGB_OUTPUT
-#import bevy_render::color_operations::linear_to_srgb
-#endif
-#ifdef OKLAB_OUTPUT
-#import bevy_render::color_operations::linear_rgb_to_oklab
-#endif
+import bevy_sprite_render::render::sprite_view_bindings::view;
 
 @group(1) @binding(0) var page: texture_2d<f32>;
 @group(1) @binding(1) var page_sampler: sampler;
@@ -32,39 +29,35 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     var out: VertexOutput;
     out.position = view.clip_from_world * vec4<f32>(vertex.position, 1.0);
     out.uv = vertex.uv;
-#ifdef PREMULTIPLIED
+@if(PREMULTIPLIED) {
     out.light = vec4<f32>(vertex.light.rgb * vertex.light.a, vertex.light.a);
     out.dark = vertex.dark.rgb * vertex.light.a;
-#else
+} @else {
     out.light = vertex.light;
     out.dark = vertex.dark.rgb;
-#endif
+}
     return out;
 }
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let texel = textureSample(page, page_sampler, in.uv);
-#ifdef PREMULTIPLIED
+@if(PREMULTIPLIED)
     var color = vec4<f32>(
         (texel.a - texel.rgb) * in.dark + texel.rgb * in.light.rgb,
         texel.a * in.light.a
     );
-#else
+@else
     var color = vec4<f32>(
         texel.rgb * in.light.rgb + (vec3<f32>(1.0) - texel.rgb) * in.dark,
         texel.a * in.light.a
     );
-#endif
 
-#ifdef TONEMAP_IN_SHADER
+@if(TONEMAP_IN_SHADER)
     color = tonemapping::tone_mapping(color, view.color_grading);
-#endif
-#ifdef SRGB_OUTPUT
+@if(SRGB_OUTPUT)
     color = vec4(linear_to_srgb(color.rgb), color.a);
-#endif
-#ifdef OKLAB_OUTPUT
+@if(OKLAB_OUTPUT)
     color = vec4(linear_rgb_to_oklab(color.rgb), color.a);
-#endif
     return color;
 }

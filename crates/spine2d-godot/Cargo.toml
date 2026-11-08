@@ -13,7 +13,7 @@ crate-type = ["cdylib"]
 spine2d-core = { path = "../spine2d-core" }
 spine2d-render = { path = "../spine2d-render" }
 spine2d-ecs = { path = "../spine2d-ecs" }
-bevy_ecs = { version = "0.19.1", default-features = false, features = ["std"] }
+bevy_ecs = { version = "0.20.1", default-features = false, features = ["std"] }
 godot = { version = "0.5.5", features = ["api-4-5", "experimental-threads"] }
 bytemuck = "1"
 rustc-hash = "2.1.3"

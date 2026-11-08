@@ -22,7 +22,7 @@ render = [
 spine2d-core = { path = "../spine2d-core", features = ["external-data"] }
 spine2d-render = { path = "../spine2d-render" }
 spine2d-ecs = { path = "../spine2d-ecs" }
-bevy = { version = "0.19", default-features = false, features = ["bevy_asset", "std"] }
+bevy = { version = "0.20.1", default-features = false, features = ["bevy_asset", "std"] }
 thiserror = "2"
 bytemuck = { version = "1", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
@@ -30,7 +30,7 @@ smol_str = "0.3"
 tracing = "0.1"
 
 [dev-dependencies]
-bevy = { version = "0.19", default-features = false, features = ["bevy_winit", "bevy_log", "bevy_window", "bevy_ui", "bevy_ui_render", "bevy_text", "default_font"] }
+bevy = { version = "0.20.1", default-features = false, features = ["bevy_winit", "bevy_log", "bevy_window", "bevy_ui", "bevy_ui_render", "bevy_ui_widgets", "ui_picking", "bevy_text", "default_font"] }
 
 [[example]]
 name = "basic"

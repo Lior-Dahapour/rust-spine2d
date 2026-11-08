@@ -37,7 +37,7 @@ use std::ops::Range;
 
 use bevy::asset::{AssetId, Assets};
 use bevy::camera::primitives::Aabb;
-use bevy::camera::visibility::{NoFrustumCulling, ViewVisibility};
+use bevy::camera::visibility::{NoFrustumCulling, RenderLayers, ViewVisibility};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::Added;
 use bevy::ecs::resource::Resource;
@@ -69,12 +69,15 @@ pub(crate) struct SpineVertex {
     pub(crate) dark: [u8; 4],
 }
 
-/// One draw call: a run of indices that share a page, a blend mode and a depth.
+/// One draw call: a run of indices that share a page, a blend mode, a depth and render layers.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SpineDraw {
     pub(crate) depth: f32,
     pub(crate) page: AssetId<Image>,
     pub(crate) blend: BlendKey,
+    /// The render layers of its skeleton: only cameras that share one draw it. A skeleton
+    /// without [`RenderLayers`] is on layer 0, as in Bevy.
+    pub(crate) layers: RenderLayers,
     pub(crate) indices: Range<u32>,
 }
 
@@ -103,11 +106,22 @@ impl SpineGeometry {
         self.draws.clear();
     }
 
-    /// Records that `indices` are drawn with `page` and `blend` at `depth`, joining the previous
-    /// draw when it is the same and ends where this one starts.
-    fn record(&mut self, depth: f32, page: AssetId<Image>, blend: BlendKey, indices: Range<u32>) {
+    /// Records that `indices` are drawn with `page` and `blend` at `depth` on `layers`, joining
+    /// the previous draw when it is the same and ends where this one starts.
+    fn record(
+        &mut self,
+        depth: f32,
+        page: AssetId<Image>,
+        blend: BlendKey,
+        layers: &RenderLayers,
+        indices: Range<u32>,
+    ) {
         if let Some(last) = self.draws.last_mut() {
-            if last.depth == depth && last.page == page && last.blend == blend {
+            if last.depth == depth
+                && last.page == page
+                && last.blend == blend
+                && last.layers == *layers
+            {
                 last.indices.end = indices.end;
                 return;
             }
@@ -116,6 +130,7 @@ impl SpineGeometry {
             depth,
             page,
             blend,
+            layers: layers.clone(),
             indices,
         });
     }
@@ -210,6 +225,7 @@ type Drawn = (
     &'static SpineSkeleton,
     &'static GlobalTransform,
     &'static ViewVisibility,
+    Option<&'static RenderLayers>,
 );
 
 /// Rebuilds [`SpineGeometry`] from the skeletons that are visible, in depth order. Skeletons at
@@ -226,7 +242,7 @@ pub(crate) fn build_geometry(
     order.extend(
         skeletons
             .iter()
-            .filter_map(|(entity, _, _, transform, visibility)| {
+            .filter_map(|(entity, _, _, transform, visibility, _)| {
                 visibility
                     .get()
                     .then_some((transform.translation().z, entity))
@@ -235,12 +251,13 @@ pub(crate) fn build_geometry(
     order.sort_by(|a, b| a.0.total_cmp(&b.0));
 
     for &(_, entity) in order.iter() {
-        let Ok((_, key, skeleton, transform, _)) = skeletons.get(entity) else {
+        let Ok((_, key, skeleton, transform, _, layers)) = skeletons.get(entity) else {
             continue;
         };
         let Some(asset) = assets.get(key.0) else {
             continue;
         };
+        let layers = layers.unwrap_or_default();
         let placement = Placement::of(transform);
         let view = skeleton.as_borrow_ref(asset.data());
         for command in renderer.render_batches(&view).commands {
@@ -254,7 +271,7 @@ pub(crate) fn build_geometry(
             write_command(&mut geometry, command, &placement);
             let end = geometry.indices.len() as u32;
             let blend = BlendKey::new(command.blend_mode, asset.is_premultiplied(page));
-            geometry.record(placement.depth, image.id(), blend, start..end);
+            geometry.record(placement.depth, image.id(), blend, layers, start..end);
         }
     }
 }
@@ -286,33 +303,28 @@ mod tests {
     fn a_draw_that_continues_the_last_one_joins_it() {
         let mut geometry = SpineGeometry::default();
 
-        geometry.record(0.0, page(1), normal(), 0..6);
-        geometry.record(0.0, page(1), normal(), 6..12);
+        let layers = RenderLayers::default();
+
+        geometry.record(0.0, page(1), normal(), &layers, 0..6);
+        geometry.record(0.0, page(1), normal(), &layers, 6..12);
 
         assert_eq!(geometry.draw_calls(), 1);
         assert_eq!(geometry.draws[0].indices, 0..12);
     }
 
     #[test]
-    fn a_different_page_blend_or_depth_starts_a_new_draw() {
+    fn a_different_page_blend_depth_or_layers_starts_a_new_draw() {
         let mut geometry = SpineGeometry::default();
+        let layers = RenderLayers::default();
+        let additive = BlendKey::new(BlendMode::Additive, true);
 
-        geometry.record(0.0, page(1), normal(), 0..6);
-        geometry.record(0.0, page(2), normal(), 6..12);
-        geometry.record(
-            0.0,
-            page(2),
-            BlendKey::new(BlendMode::Additive, true),
-            12..18,
-        );
-        geometry.record(
-            1.0,
-            page(2),
-            BlendKey::new(BlendMode::Additive, true),
-            18..24,
-        );
+        geometry.record(0.0, page(1), normal(), &layers, 0..6);
+        geometry.record(0.0, page(2), normal(), &layers, 6..12);
+        geometry.record(0.0, page(2), additive, &layers, 12..18);
+        geometry.record(1.0, page(2), additive, &layers, 18..24);
+        geometry.record(1.0, page(2), additive, &RenderLayers::layer(1), 24..30);
 
-        assert_eq!(geometry.draw_calls(), 4);
+        assert_eq!(geometry.draw_calls(), 5);
     }
 
     #[test]

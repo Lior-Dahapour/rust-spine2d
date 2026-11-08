@@ -12,7 +12,7 @@ description = "Frame-time benchmark and picture check for spine2d-bevy"
 [dependencies]
 spine2d-bevy = { path = "../../crates/spine2d-bevy" }
 spine2d-core = { path = "../../crates/spine2d-core" }
-bevy = { version = "0.19", default-features = false, features = ["std", "bevy_asset", "bevy_window", "bevy_winit", "bevy_log"] }
+bevy = { version = "0.20.1", default-features = false, features = ["std", "bevy_asset", "bevy_window", "bevy_winit", "bevy_log"] }
 anyhow = "1"
 thiserror = "2"
 image = { version = "0.25", default-features = false, features = ["png"] }

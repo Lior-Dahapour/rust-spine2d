@@ -37,6 +37,7 @@
 use bevy::app::{App, Plugin};
 use bevy::asset::AssetEvent;
 use bevy::asset::{embedded_asset, load_embedded_asset, AssetId, AssetServer, Handle};
+use bevy::camera::visibility::RenderLayers;
 use bevy::core_pipeline::core_2d::{Transparent2d, CORE_2D_DEPTH_FORMAT};
 use bevy::core_pipeline::tonemapping::{
     get_lut_bind_group_layout_entries, DebandDither, Tonemapping,
@@ -69,7 +70,7 @@ use bevy::render::render_resource::{
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::sync_world::MainEntity;
 use bevy::render::texture::GpuImage;
-use bevy::render::view::{ExtractedView, Msaa, ViewUniform};
+use bevy::render::view::{ExtractedView, Msaa, ResolvedCompositingSpace, ViewUniform};
 use bevy::render::{
     Extract, ExtractSchedule, GpuResourceAppExt, Render, RenderApp, RenderStartup, RenderSystems,
 };
@@ -118,7 +119,7 @@ pub(crate) fn init_spine_pipeline(mut commands: Commands, asset_server: Res<Asse
     commands.insert_resource(SpinePipeline {
         view_layout,
         page_layout,
-        shader: load_embedded_asset!(asset_server.as_ref(), "spine.wgsl"),
+        shader: load_embedded_asset!(asset_server.as_ref(), "spine.wesl"),
     });
 }
 
@@ -132,8 +133,8 @@ pub(crate) struct SpinePipelineKey {
 /// The tonemapping methods and the shader definition each one turns on.
 const TONEMAP_METHODS: [(SpritePipelineKey, &str); 9] = [
     (
-        SpritePipelineKey::TONEMAP_METHOD_NONE,
-        "TONEMAP_METHOD_NONE",
+        SpritePipelineKey::TONEMAP_METHOD_LINEAR,
+        "TONEMAP_METHOD_LINEAR",
     ),
     (
         SpritePipelineKey::TONEMAP_METHOD_REINHARD,
@@ -344,7 +345,7 @@ pub(crate) fn extract_geometry(
 /// The tonemapping method of a camera as a pipeline key bit.
 fn tonemapping_key(tonemapping: &Tonemapping) -> SpritePipelineKey {
     match tonemapping {
-        Tonemapping::None => SpritePipelineKey::TONEMAP_METHOD_NONE,
+        Tonemapping::None | Tonemapping::Linear => SpritePipelineKey::TONEMAP_METHOD_LINEAR,
         Tonemapping::Reinhard => SpritePipelineKey::TONEMAP_METHOD_REINHARD,
         Tonemapping::ReinhardLuminance => SpritePipelineKey::TONEMAP_METHOD_REINHARD_LUMINANCE,
         Tonemapping::AcesFitted => SpritePipelineKey::TONEMAP_METHOD_ACES_FITTED,
@@ -358,25 +359,21 @@ fn tonemapping_key(tonemapping: &Tonemapping) -> SpritePipelineKey {
     }
 }
 
-/// The part of the pipeline key that comes from the camera.
+/// The part of the pipeline key that comes from the camera, worked out as Bevy's sprite renderer
+/// does: tonemapping (and with it debanding) only runs in the shader when the camera is not HDR
+/// and its tonemapping is not `None`.
 fn view_key(
-    camera: &ExtractedCamera,
-    view: &ExtractedView,
-    msaa: &Msaa,
-    tonemapping: Option<&Tonemapping>,
-    dither: Option<&DebandDither>,
+    (camera, view, msaa, tonemapping, dither, compositing_space, _): CameraViewItem,
 ) -> SpritePipelineKey {
     let mut key = SpritePipelineKey::from_target_format(view.target_format)
-        | SpritePipelineKey::from_msaa_samples(msaa.samples());
-    match camera.compositing_space {
-        Some(bevy::camera::CompositingSpace::Srgb) => key |= SpritePipelineKey::SRGB_COMPOSITING,
-        Some(bevy::camera::CompositingSpace::Oklab) => key |= SpritePipelineKey::OKLAB_COMPOSITING,
-        _ => {}
-    }
-    if !camera.hdr {
-        if let Some(tonemapping) = tonemapping {
-            key |= SpritePipelineKey::TONEMAP_IN_SHADER | tonemapping_key(tonemapping);
-        }
+        | SpritePipelineKey::from_msaa_samples(msaa.samples())
+        | SpritePipelineKey::from_compositing_space(ResolvedCompositingSpace::space(
+            compositing_space,
+        ));
+    if let Some(tonemapping) =
+        tonemapping.filter(|tonemapping| !camera.hdr && tonemapping.is_enabled())
+    {
+        key |= SpritePipelineKey::TONEMAP_IN_SHADER | tonemapping_key(tonemapping);
         if let Some(DebandDither::Enabled) = dither {
             key |= SpritePipelineKey::DEBAND_DITHER;
         }
@@ -384,14 +381,19 @@ fn view_key(
     key
 }
 
-/// What a camera contributes to the pipeline key.
+/// What a camera contributes to the pipeline key, and the render layers it draws.
 type CameraView = (
     &'static ExtractedCamera,
     &'static ExtractedView,
     &'static Msaa,
     Option<&'static Tonemapping>,
     Option<&'static DebandDither>,
+    Option<&'static ResolvedCompositingSpace>,
+    Option<&'static RenderLayers>,
 );
+
+/// One camera as the query yields it.
+type CameraViewItem<'a> = ROQueryItem<'a, 'a, CameraView>;
 
 /// The key under which the phase stores draw number `index`.
 ///
@@ -408,8 +410,24 @@ fn phase_key(index: usize) -> (Entity, MainEntity) {
     (entity, MainEntity::from(entity))
 }
 
-/// Adds a phase item for every draw to every view, to be sorted by depth with the rest of the
-/// transparent 2D items. Every view draws every skeleton that any view could see.
+/// The draws, with their indices, that share a render layer with `view_layers`.
+fn draws_on_layers<'a>(
+    draws: &'a [SpineDraw],
+    view_layers: &'a RenderLayers,
+) -> impl Iterator<Item = (usize, &'a SpineDraw)> + 'a {
+    draws
+        .iter()
+        .enumerate()
+        .filter(move |(_, draw)| view_layers.intersects(&draw.layers))
+}
+
+/// Adds a phase item for every draw that shares a render layer with the view, to be sorted by
+/// depth with the rest of the transparent 2D items.
+///
+/// Layers follow Bevy's rule: an entity without [`RenderLayers`] is on layer 0. Per-camera
+/// frustum culling is not applied: a skeleton that any camera sees is sent to every camera whose
+/// layers match, and the GPU clips what is off screen. Draws of neighbouring skeletons are merged
+/// into one, so they cannot be culled one by one per camera.
 pub(crate) fn queue_spine(
     draw_functions: Res<DrawFunctions<Transparent2d>>,
     pipeline: Res<SpinePipeline>,
@@ -420,14 +438,18 @@ pub(crate) fn queue_spine(
     cameras: Query<CameraView>,
 ) {
     let draw_function = draw_functions.read().id::<DrawSpine>();
-    for (camera, view, msaa, tonemapping, dither) in &cameras {
+    for camera in &cameras {
+        // The query item is a tuple of references, so it is `Copy`: taking it apart here still
+        // leaves `camera` whole for `view_key`.
+        let (_, view, _, _, _, _, layers) = camera;
         let Some(phase) = phases.get_mut(&view.retained_view_entity) else {
             continue;
         };
-        let view_key = view_key(camera, view, msaa, tonemapping, dither);
+        let view_layers = layers.unwrap_or_default();
+        let view_key = view_key(camera);
         phase.items.reserve(geometry.draws.len());
         let mut last: Option<(BlendKey, CachedRenderPipelineId)> = None;
-        for (index, draw) in geometry.draws.iter().enumerate() {
+        for (index, draw) in draws_on_layers(&geometry.draws, view_layers) {
             let pipeline_id = match last {
                 Some((blend, id)) if blend == draw.blend => id,
                 _ => {
@@ -571,7 +593,7 @@ pub(crate) struct SpineRenderPlugin;
 
 impl Plugin for SpineRenderPlugin {
     fn build(&self, app: &mut App) {
-        embedded_asset!(app, "spine.wgsl");
+        embedded_asset!(app, "spine.wesl");
         let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
             return;
         };
@@ -594,7 +616,51 @@ impl Plugin for SpineRenderPlugin {
 
 #[cfg(test)]
 mod tests {
+    use spine2d_core::BlendMode;
+
     use super::*;
+
+    fn draw_on(layers: RenderLayers) -> SpineDraw {
+        SpineDraw {
+            depth: 0.0,
+            page: AssetId::default(),
+            blend: BlendKey::new(BlendMode::Normal, true),
+            layers,
+            indices: 0..6,
+        }
+    }
+
+    fn drawn_by(draws: &[SpineDraw], view_layers: &RenderLayers) -> Vec<usize> {
+        draws_on_layers(draws, view_layers)
+            .map(|(index, _)| index)
+            .collect()
+    }
+
+    #[test]
+    fn each_camera_gets_only_the_draws_on_its_layers() {
+        let draws = [
+            draw_on(RenderLayers::layer(0)),
+            draw_on(RenderLayers::layer(1)),
+            draw_on(RenderLayers::from_layers(&[0, 1])),
+        ];
+
+        let first_camera = drawn_by(&draws, &RenderLayers::layer(0));
+        let second_camera = drawn_by(&draws, &RenderLayers::layer(1));
+
+        assert_eq!(first_camera, [0, 2]);
+        assert_eq!(second_camera, [1, 2]);
+    }
+
+    #[test]
+    fn a_camera_and_skeletons_without_layers_share_layer_zero() {
+        // What `unwrap_or_default` gives a camera or a skeleton without `RenderLayers`.
+        let no_layers: &RenderLayers = Default::default();
+        let draws = [draw_on(no_layers.clone()), draw_on(RenderLayers::layer(1))];
+
+        let drawn = drawn_by(&draws, no_layers);
+
+        assert_eq!(drawn, [0]);
+    }
 
     #[test]
     fn every_draw_gets_its_own_phase_key() {

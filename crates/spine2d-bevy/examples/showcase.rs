@@ -11,7 +11,12 @@
 //! skeleton's own IK constraints turn the arm to it (choose the `aim` animation).
 
 use bevy::asset::AssetPlugin;
+use bevy::picking::events::PointerPress;
+use bevy::picking::hover::Hovered;
+use bevy::picking::pointer::PointerButton;
 use bevy::prelude::*;
+use bevy::ui::Pressed;
+use bevy::ui_widgets::Button;
 use bevy::window::{PrimaryWindow, WindowResolution};
 use spine2d_bevy::{
     SkeletonAsset, SkeletonSettings, Spine, Spine2dPlugin, SpineDrive, SpineInitial, SpineSprite,
@@ -91,10 +96,10 @@ fn main() {
             Spine2dPlugin,
         ))
         .add_systems(Startup, setup)
+        .add_observer(press_button)
         .add_systems(
             Update,
             (
-                press_buttons,
                 press_keys,
                 show_animation_buttons,
                 paint_buttons,
@@ -205,11 +210,13 @@ fn setup(mut commands: Commands, assets: Res<AssetServer>) {
     commands.insert_resource(library);
 }
 
-/// A button that carries what it chooses.
+/// A button that carries what it chooses. The widget keeps its pressed state for the colors;
+/// `press_button` acts on it.
 fn button(parent: &mut ChildSpawnerCommands, label: &str, choice: Choice) {
     parent
         .spawn((
             Button,
+            Hovered::default(),
             choice,
             Node {
                 padding: UiRect::axes(Val::Px(14.0), Val::Px(7.0)),
@@ -266,29 +273,32 @@ fn switch(
     shown.animation = library.0[index].start.into();
 }
 
-/// A click on a name switches the skeleton, a click on an animation plays it.
-fn press_buttons(
+/// A left press (or a touch) on a name switches the skeleton, on an animation plays it. The
+/// widget's own `Activate` fires for any mouse button, so the press is read here instead.
+fn press_button(
+    press: On<PointerPress>,
     mut commands: Commands,
     library: Res<Library>,
     mut shown: ResMut<Shown>,
     old: Query<Entity, With<OnScreen>>,
-    buttons: Query<(&Interaction, &Choice), Changed<Interaction>>,
+    choices: Query<&Choice>,
     mut spine: Spine<With<OnScreen>>,
 ) {
-    for (interaction, choice) in &buttons {
-        if *interaction != Interaction::Pressed {
-            continue;
-        }
-        match choice {
-            Choice::Example(index) => switch(&mut commands, &library, &mut shown, &old, *index),
-            Choice::Animation(name) => {
-                for mut skeleton in spine.iter_mut() {
-                    if let Err(error) = skeleton.animation().set_animation_by_name(0, name, true) {
-                        warn!("{error}");
-                    }
+    if press.button != PointerButton::Primary {
+        return;
+    }
+    let Ok(choice) = choices.get(press.entity) else {
+        return;
+    };
+    match choice {
+        Choice::Example(index) => switch(&mut commands, &library, &mut shown, &old, *index),
+        Choice::Animation(name) => {
+            for mut skeleton in spine.iter_mut() {
+                if let Err(error) = skeleton.animation().set_animation_by_name(0, name, true) {
+                    warn!("{error}");
                 }
-                shown.animation = name.clone();
             }
+            shown.animation = name.clone();
         }
     }
 }
@@ -354,18 +364,19 @@ fn show_animation_buttons(
 /// Colors the buttons: the ones that are chosen now, and the ones under the pointer.
 fn paint_buttons(
     shown: Res<Shown>,
-    mut buttons: Query<(&Interaction, &Choice, &mut BackgroundColor), With<Button>>,
+    // `Has<Pressed>` is a plain `bool`: whether the button has the `Pressed` component.
+    mut buttons: Query<(&Hovered, Has<Pressed>, &Choice, &mut BackgroundColor), With<Button>>,
 ) {
-    for (interaction, choice, mut color) in &mut buttons {
+    for (hovered, pressed, choice, mut color) in &mut buttons {
         let chosen = match choice {
             Choice::Example(index) => *index == shown.index,
             Choice::Animation(name) => *name == shown.animation,
         };
-        color.0 = match (interaction, chosen) {
-            (Interaction::Pressed, _) => Color::srgb(0.5, 0.6, 0.9),
-            (Interaction::Hovered, _) => Color::srgb(0.3, 0.35, 0.5),
-            (Interaction::None, true) => Color::srgb(0.25, 0.45, 0.7),
-            (Interaction::None, false) => Color::srgb(0.2, 0.23, 0.31),
+        color.0 = match (pressed, hovered.get(), chosen) {
+            (true, _, _) => Color::srgb(0.5, 0.6, 0.9),
+            (false, true, _) => Color::srgb(0.3, 0.35, 0.5),
+            (false, false, true) => Color::srgb(0.25, 0.45, 0.7),
+            (false, false, false) => Color::srgb(0.2, 0.23, 0.31),
         };
     }
 }

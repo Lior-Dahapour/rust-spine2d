@@ -183,7 +183,7 @@ pub fn advance_pose_and_transform<M: Component>(
         pose_skeleton(&mut skeleton, &mut animation, data);
         if let Some(children) = children {
             let mut view = skeleton.as_borrow(data);
-            for driver in drivers.iter_many(children.iter()) {
+            for driver in drivers.iter_many(children.iter()).matched() {
                 set_bone_world_transform(&mut view, driver.bone(), driver.transform);
             }
         }
@@ -233,7 +233,7 @@ pub(crate) fn flag_modified_assets(
 #[cfg(test)]
 mod tests {
     use bevy::app::{App, PostUpdate, TaskPoolPlugin};
-    use bevy::asset::{AssetApp, AssetEventSystems, AssetPlugin, Handle};
+    use bevy::asset::{AssetApp, AssetPlugin, Handle};
     use bevy::ecs::resource::Resource;
     use bevy::ecs::schedule::IntoScheduleConfigs;
     use bevy::ecs::system::ResMut;
@@ -242,7 +242,8 @@ mod tests {
     use super::*;
     use crate::assets::test_support::two_animation_data;
 
-    /// An app that runs the systems of this module after the asset messages are flushed.
+    /// An app that runs the systems of this module in `PostUpdate`, unordered against the asset
+    /// messages, so the tests must not depend on the frame an asset change arrives in.
     fn app() -> App {
         spine2d_core::set_y_down(false);
         let mut app = App::new();
@@ -251,7 +252,7 @@ mod tests {
             .init_asset::<SkeletonAsset>()
             .add_systems(
                 PostUpdate,
-                (init_sprites, sync_update_mode, flag_modified_assets).after(AssetEventSystems),
+                (init_sprites, sync_update_mode, flag_modified_assets),
             );
         app
     }
@@ -397,7 +398,7 @@ mod tests {
         mut flagged: ResMut<Flagged>,
         stale: Query<Entity, Changed<SpineCacheStale>>,
     ) {
-        flagged.0 = stale.iter().collect();
+        flagged.0.extend(stale.iter());
     }
 
     #[test]
@@ -413,12 +414,17 @@ mod tests {
         for _ in 0..3 {
             app.update();
         }
+        app.world_mut().resource_mut::<Flagged>().0.clear();
+        app.update();
         assert!(app.world().resource::<Flagged>().0.is_empty());
 
         assets(&mut app)
             .get_mut(&first)
             .expect("the asset is stored")
             .set_mix("idle", "walk", 0.5);
+        // The change reaches `flag_modified_assets` in this frame or the next, depending on
+        // where the schedule puts it relative to the asset messages.
+        app.update();
         app.update();
 
         let flagged = &app.world().resource::<Flagged>().0;

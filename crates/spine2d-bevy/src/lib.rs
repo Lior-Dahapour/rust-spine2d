@@ -138,8 +138,12 @@ fn add_frame_systems(app: &mut App) {
     app.configure_sets(
         PostUpdate,
         (
+            // Before `AssetEventSystems`, not after: with `bevy_ui_widgets` (in Bevy's default
+            // plugins) the asset events run after transform propagation, so a set between the
+            // two cannot be scheduled. `init_sprites` reads the assets directly; an asset change
+            // reaches `flag_modified_assets` one frame later.
             SpineBevySystems::Init
-                .after(AssetEventSystems)
+                .before(AssetEventSystems)
                 .before(SpineSystems::Update),
             (SpineSystems::Update, SpineSystems::Transforms)
                 .chain()

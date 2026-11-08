@@ -1,9 +1,9 @@
 # spine2d-bevy
 
-A Bevy 0.19 plugin for the spine2d Spine 4.3 runtime. It loads `.skel` and `.spine-json`
+A Bevy 0.20 plugin for the spine2d Spine 4.3 runtime. It loads `.skel` and `.spine-json`
 skeletons, animates them, reports their events and draws them with its own render pipeline: one
 vertex buffer and as few draw calls as the draw order allows. Without the `render` feature it only
-animates, which is enough for servers and tests.
+animates, which is enough for servers and tests. Bevy 0.20 needs Rust 1.97.1 or newer.
 
 This is an unofficial port of the Spine runtime, and every user needs their own Spine Editor
 license. See `LICENSE-SPINE`.
@@ -69,8 +69,11 @@ fn jump(keys: Res<ButtonInput<KeyCode>>, mut spine: Spine<With<Hero>>) {
 
 - Skeletons made from an asset must keep its structure: values can change, bones, slots and
   constraints cannot be added or removed, and a reload of the file that changes them is not handled.
-- Every camera draws every skeleton; there is no per-camera layer selection yet.
-- `SpineLod` needs an orthographic camera. Skeletons are updated every frame without one.
+- `RenderLayers` choose which cameras draw a skeleton (no component means layer 0, as in Bevy),
+  but there is no culling per camera: a skeleton that any camera sees is sent to every camera
+  whose layers match, and the GPU clips what is off screen.
+- `SpineLod` needs an orthographic camera and measures against the first one it finds, whatever
+  its `RenderLayers`. Skeletons are updated every frame without one.
 - Colors are blended in linear space, as Bevy does, so they can differ slightly from the Spine
   editor.
 - Stepping a skeleton by hand is not exposed yet.
