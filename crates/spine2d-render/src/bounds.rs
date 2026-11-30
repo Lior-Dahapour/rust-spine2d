@@ -116,7 +116,7 @@ pub fn compute_bounds(
                     vertices = c.clipped_vertices();
                 }
             }
-            for v in vertices.chunks_exact(2) {
+            for v in vertices.as_chunks::<2>().0 {
                 min_x = min_x.min(v[0]);
                 min_y = min_y.min(v[1]);
                 max_x = max_x.max(v[0]);
@@ -222,7 +222,7 @@ impl SkeletonBounds {
         // lying entirely at negative coordinates report a max of ~0.
         let (mut max_x, mut max_y) = (f32::MIN_POSITIVE, f32::MIN_POSITIVE);
         for polygon in &self.polygons {
-            for v in polygon.vertices[..polygon.count].chunks_exact(2) {
+            for v in polygon.vertices[..polygon.count].as_chunks::<2>().0 {
                 min_x = min_x.min(v[0]);
                 min_y = min_y.min(v[1]);
                 max_x = max_x.max(v[0]);

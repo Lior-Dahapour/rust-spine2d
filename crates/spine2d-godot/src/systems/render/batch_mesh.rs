@@ -261,7 +261,7 @@ impl MeshBatch {
                 target.copy_from_slice(positions);
                 vertices_changed = true;
             }
-            for p in command.positions.chunks_exact(2) {
+            for p in command.positions.as_chunks::<2>().0 {
                 min_x = min_x.min(p[0]);
                 max_x = max_x.max(p[0]);
                 min_y = min_y.min(p[1]);
@@ -271,7 +271,7 @@ impl MeshBatch {
                 &mut attributes[vertex * l.attribute_stride..(vertex + count) * l.attribute_stride];
             for (record, uv) in records
                 .chunks_exact_mut(l.attribute_stride)
-                .zip(command.uvs.chunks_exact(2))
+                .zip(command.uvs.as_chunks::<2>().0)
             {
                 attributes_changed |=
                     set_bytes(&mut record[l.uv_offset..l.uv_offset + 8], cast_slice(uv));

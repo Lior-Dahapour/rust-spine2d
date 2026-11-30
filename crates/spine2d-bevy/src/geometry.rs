@@ -174,8 +174,10 @@ fn write_command(geometry: &mut SpineGeometry, command: &RenderCommand, placemen
     let base = geometry.vertices.len() as u32;
     let vertices = command
         .positions
-        .chunks_exact(2)
-        .zip(command.uvs.chunks_exact(2))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(command.uvs.as_chunks::<2>().0)
         .zip(command.colors.iter().zip(&command.dark_colors))
         .map(|((p, uv), (&light, &dark))| SpineVertex {
             position: [

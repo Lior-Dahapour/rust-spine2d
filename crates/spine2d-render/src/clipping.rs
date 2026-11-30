@@ -148,7 +148,7 @@ impl SkeletonClipping {
 
         if self.inverse {
             let polygon = std::mem::take(&mut self.clipping_polygon);
-            for tri in triangles.chunks_exact(3) {
+            for tri in triangles.as_chunks::<3>().0 {
                 let p = |i: u16| {
                     (
                         vertices[(i as usize) << 1],
@@ -185,7 +185,7 @@ impl SkeletonClipping {
             std::slice::from_ref(&self.clipping_polygon)
         };
         let mut clipped = false;
-        for tri in triangles.chunks_exact(3) {
+        for tri in triangles.as_chunks::<3>().0 {
             let p = |i: u16| {
                 (
                     vertices[(i as usize) << 1],
@@ -197,10 +197,10 @@ impl SkeletonClipping {
                 if clip(&mut self.buffers, x1, y1, x2, y2, x3, y3, polygon) {
                     let output = &self.buffers.bufs[0];
                     let output_len = output.len();
+                    clipped = true;
                     if output_len == 0 {
                         continue;
                     }
-                    clipped = true;
                     let output_count = (output_len >> 1) as u16;
                     self.clipped_vertices.extend_from_slice(output);
                     for ii in 1..output_count - 1 {
@@ -241,7 +241,7 @@ impl SkeletonClipping {
 
         if self.inverse {
             let polygon = std::mem::take(&mut self.clipping_polygon);
-            for tri in triangles.chunks_exact(3) {
+            for tri in triangles.as_chunks::<3>().0 {
                 let (t0, t1, t2) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
                 let (x1, y1) = (vertices[t0 * stride], vertices[t0 * stride + 1]);
                 let (x2, y2) = (vertices[t1 * stride], vertices[t1 * stride + 1]);
@@ -298,7 +298,7 @@ impl SkeletonClipping {
             std::slice::from_ref(&self.clipping_polygon)
         };
         let mut clipped = false;
-        for tri in triangles.chunks_exact(3) {
+        for tri in triangles.as_chunks::<3>().0 {
             let t = tri[0] as usize;
             let (x1, y1) = (vertices[t * stride], vertices[t * stride + 1]);
             let (u1, v1) = (uvs[t << 1], uvs[(t << 1) + 1]);
@@ -313,10 +313,10 @@ impl SkeletonClipping {
                 if clip(&mut self.buffers, x1, y1, x2, y2, x3, y3, polygon) {
                     let output = &self.buffers.bufs[0];
                     let output_len = output.len();
+                    clipped = true;
                     if output_len == 0 {
                         continue;
                     }
-                    clipped = true;
                     let mut output_count = (output_len >> 1) as u16;
                     if d == 0.0 {
                         d0 = y2 - y3;
@@ -534,7 +534,7 @@ fn clip(
         let mut y1 = input[1];
         let mut s1 = ey * (edge_x - x1) - ex * (edge_y - y1);
         // Each remaining input vertex pairs with the previous one; the last equals the first.
-        for point in input[2..].chunks_exact(2) {
+        for point in input[2..].as_chunks::<2>().0 {
             let (x2, y2) = (point[0], point[1]);
             let s2 = ey * (edge_x - x2) - ex * (edge_y - y2);
             if s1 > 0.0 && s2 > 0.0 {
@@ -604,31 +604,27 @@ fn clip(
 fn make_clockwise(polygon: &mut [f32]) -> bool {
     let n = polygon.len();
     let v = &mut *polygon;
-    let mut no_cw = true;
-    let mut no_ccw = true;
+    let (mut no_cw, mut no_ccw) = (true, true);
+    let mut flips = 0;
     let mut area = 0.0f32;
-    let mut prev_x = v[n - 2];
-    let mut prev_y = v[n - 1];
-    let mut curr_x = v[0];
-    let mut curr_y = v[1];
-    let mut i = 2;
-    while i < n {
-        let next_x = v[i];
-        let next_y = v[i + 1];
-        area += curr_x * next_y - next_x * curr_y;
-        let cross = (curr_x - prev_x) * (next_y - curr_y) - (curr_y - prev_y) * (next_x - curr_x);
+    // Start from the last edge so the closing edge goes through the same loop as the others.
+    let (mut x, mut y) = (v[n - 2], v[n - 1]);
+    let (mut dx, mut dy) = (x - v[n - 4], y - v[n - 3]);
+    let mut dir = if dx != 0.0 { dx } else { dy };
+    for i in (0..n).step_by(2) {
+        let (nx, ny) = (v[i], v[i + 1]);
+        let (ndx, ndy) = (nx - x, ny - y);
+        let ndir = if ndx != 0.0 { ndx } else { ndy };
+        area += x * ny - nx * y;
+        let cross = dx * ndy - dy * ndx;
         no_ccw &= cross <= 0.0;
         no_cw &= cross >= 0.0;
-        prev_x = curr_x;
-        prev_y = curr_y;
-        curr_x = next_x;
-        curr_y = next_y;
-        i += 2;
+        // A convex polygon turns its edge direction around at most twice; more means it folds.
+        if dir * ndir <= 0.0 {
+            flips += 1;
+        }
+        (x, y, dx, dy, dir) = (nx, ny, ndx, ndy, ndir);
     }
-    area += curr_x * v[1] - v[0] * curr_y;
-    let cross = (curr_x - prev_x) * (v[1] - curr_y) - (curr_y - prev_y) * (v[0] - curr_x);
-    no_ccw &= cross <= 0.0;
-    no_cw &= cross >= 0.0;
 
     if area >= 0.0 {
         let last_x = n - 2;
@@ -643,9 +639,9 @@ fn make_clockwise(polygon: &mut [f32]) -> bool {
             v[other + 1] = y;
             i += 2;
         }
-        return no_cw;
+        return no_cw && flips <= 2;
     }
-    no_ccw
+    no_ccw && flips <= 2
 }
 
 /// Replaces the polygon by its convex hull (Andrew's monotone chain). `scratch` holds the sorted
@@ -673,8 +669,8 @@ fn make_convex(polygon: &mut Vec<f32>, scratch: &mut Vec<f32>) {
         i += 2;
     }
 
-    // The reference writes up to a point past the polygon's size (it has spare capacity there).
-    polygon.resize(n + 4, 0.0);
+    // The hull is built in place; in the worst case the two chains together write 2n values.
+    polygon.resize(n * 2, 0.0);
     let v = &mut *polygon;
     v[0] = sorted[0];
     v[1] = sorted[1];
@@ -737,6 +733,22 @@ mod tests {
     }
 
     #[test]
+    fn make_clockwise_rejects_folded_polygons() {
+        // Every turn of a pentagram goes the same way, but it winds around twice.
+        let mut star: Vec<f32> = [0, 2, 4, 1, 3]
+            .iter()
+            .flat_map(|&k| {
+                let angle = std::f32::consts::FRAC_PI_2 + k as f32 * 72f32.to_radians();
+                [10.0 * angle.cos(), 10.0 * angle.sin()]
+            })
+            .collect();
+        assert!(!make_clockwise(&mut star));
+        // A repeated point makes a zero-length edge.
+        let mut repeated = vec![0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0];
+        assert!(!make_clockwise(&mut repeated));
+    }
+
+    #[test]
     fn make_convex_computes_the_hull() {
         let mut poly = vec![0.0, 0.0, 10.0, 5.0, 0.0, 10.0, 3.0, 5.0];
         let mut scratch = Vec::new();
@@ -763,5 +775,22 @@ mod tests {
         // Entirely outside: nothing left.
         assert!(clip(&mut bufs, 20.0, 2.0, 30.0, 2.0, 25.0, 8.0, &square));
         assert!(bufs.bufs[0].is_empty());
+    }
+
+    #[test]
+    fn clip_triangles_reports_a_triangle_clipped_away_completely() {
+        let mut clipper = SkeletonClipping::new();
+        // Clockwise square 0..10 with the first vertex repeated, as `clip_start` leaves it.
+        clipper
+            .clipping_polygon
+            .extend_from_slice(&[0.0, 10.0, 10.0, 10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 10.0]);
+        clipper.active_end = Some(None);
+        let outside = [20.0, 2.0, 30.0, 2.0, 25.0, 8.0];
+        let uvs = [0.0; 6];
+
+        assert!(clipper.clip_triangles(&outside, &[0, 1, 2]));
+        assert!(clipper.clipped_vertices().is_empty());
+        assert!(clipper.clip_triangles_with_uvs(&outside, &[0, 1, 2], &uvs, 2));
+        assert!(clipper.clipped_vertices().is_empty());
     }
 }

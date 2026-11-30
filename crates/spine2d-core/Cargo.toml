@@ -7,17 +7,17 @@ license-file = "../../LICENSE-SPINE"
 description = "Engine-agnostic core of the Spine 4.3 runtime (skeleton, poses, animation)"
 
 [dependencies]
-glam = "0.34.1"
-rustc-hash = "2.1.3"
-serde_json = { version = "1.0.154", features = ["preserve_order", "arbitrary_precision"] }
-slotmap = "1.1.1"
-smallvec = "1.16.3"
+glam = "0.33"
+rustc-hash = "2"
+serde_json = { version = "1.0.13", features = ["preserve_order", "arbitrary_precision"] }
+slotmap = "1"
+smallvec = "1"
 smol_str = "0.3"
 thiserror = "2"
 visibility = "0.1"
 
 [dev-dependencies]
-ctor = "1.0.13"
+ctor = "1"
 
 [features]
 # Makes the `_with` methods and the `detached` constructors public. They are for building a

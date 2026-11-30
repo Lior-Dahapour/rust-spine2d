@@ -154,9 +154,7 @@ fn run(
                     sc.lengths[i] = math::sqrt(x * x + y * y);
                 }
             }
-            for i in 1..spaces_count {
-                sc.spaces[i] = spacing;
-            }
+            sc.spaces[1..spaces_count].fill(spacing);
         }
         SpacingMode::Proportional => {
             let mut sum = 0.0;
@@ -185,8 +183,8 @@ fn run(
             }
             if sum > 0.0 {
                 sum = spaces_count as f32 / sum * spacing;
-                for i in 1..spaces_count {
-                    sc.spaces[i] *= sum;
+                for space in &mut sc.spaces[1..spaces_count] {
+                    *space *= sum;
                 }
             }
         }
@@ -472,7 +470,7 @@ fn compute_world_positions(
     let (mut cx1, mut cy1, mut cx2, mut cy2, mut x2, mut y2) =
         (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
     let mut w = 2;
-    for i in 0..curve_count as usize {
+    for curve in &mut sc.curves[..curve_count as usize] {
         cx1 = world[w];
         cy1 = world[w + 1];
         cx2 = world[w + 2];
@@ -499,7 +497,7 @@ fn compute_world_positions(
         dfx += ddfx + dddfx;
         dfy += ddfy + dddfy;
         path_len += math::sqrt(dfx * dfx + dfy * dfy);
-        sc.curves[i] = path_len;
+        *curve = path_len;
         x1 = x2;
         y1 = y2;
         w += 6;
@@ -580,13 +578,13 @@ fn compute_world_positions(
             let mut dfy = (cy1 - y1) * 0.3 + tmpy + dddfy * 0.16666667;
             curve_length = math::sqrt(dfx * dfx + dfy * dfy);
             sc.segments[0] = curve_length;
-            for seg in 1..8 {
+            for segment in &mut sc.segments[1..8] {
                 dfx += ddfx;
                 dfy += ddfy;
                 ddfx += dddfx;
                 ddfy += dddfy;
                 curve_length += math::sqrt(dfx * dfx + dfy * dfy);
-                sc.segments[seg] = curve_length;
+                *segment = curve_length;
             }
             dfx += ddfx;
             dfy += ddfy;

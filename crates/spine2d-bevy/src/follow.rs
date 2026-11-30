@@ -37,9 +37,8 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::{Changed, With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
-use bevy::math::{Mat4, Vec4};
+use bevy::math::{Affine2, Mat4, Vec4};
 use bevy::transform::components::Transform;
-use spine2d_ecs::glam::{Affine2, Vec2};
 use spine2d_ecs::{SpineData, SpineDriver, SpineFollower, SpineSkeleton};
 use tracing::warn;
 
@@ -85,9 +84,9 @@ fn placed(transform: &Transform, placement: Affine2) -> Transform {
 fn placement_of(transform: &Transform) -> Affine2 {
     let affine = transform.compute_affine();
     Affine2::from_cols(
-        Vec2::new(affine.matrix3.x_axis.x, affine.matrix3.x_axis.y),
-        Vec2::new(affine.matrix3.y_axis.x, affine.matrix3.y_axis.y),
-        Vec2::new(affine.translation.x, affine.translation.y),
+        affine.matrix3.x_axis.truncate(),
+        affine.matrix3.y_axis.truncate(),
+        affine.translation.truncate(),
     )
 }
 
@@ -182,6 +181,7 @@ pub(crate) fn sync_drivers(mut drivers: Query<(&mut SpineDriver, &Transform), Ch
 mod tests {
     use bevy::app::App;
     use bevy::ecs::system::RunSystemOnce;
+    use bevy::math::Vec2;
 
     use super::*;
     use crate::components::SpineSprite;

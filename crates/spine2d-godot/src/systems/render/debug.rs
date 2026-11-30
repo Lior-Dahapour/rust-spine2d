@@ -105,7 +105,7 @@ impl DebugLayer {
         if flags.meshes {
             let mut points = PackedVector2Array::new();
             for command in commands {
-                for triangle in command.indices.chunks_exact(3) {
+                for triangle in command.indices.as_chunks::<3>().0 {
                     let at = |i: u16| {
                         Vector2::new(
                             command.positions[i as usize * 2],
@@ -129,7 +129,9 @@ impl DebugLayer {
             self.bounds.update(skeleton, false);
             for polygon in self.bounds.polygons() {
                 let points: PackedVector2Array = polygon.vertices[..polygon.count]
-                    .chunks_exact(2)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|p| Vector2::new(p[0], p[1]))
                     .collect();
                 self.add_closed_polyline(&mut rs, points, flags.bounding_boxes_color);
@@ -239,7 +241,9 @@ impl DebugLayer {
                 2,
             );
             let points: PackedVector2Array = vertices
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|p| Vector2::new(p[0], p[1]))
                 .collect();
             self.add_closed_polyline(rs, points, color);

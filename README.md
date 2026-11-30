@@ -36,10 +36,10 @@ examples from your own checkout of
 ## Bevy
 
 The Bevy plugin is not on crates.io. Use it as a git dependency, and pin a tag so a later change
-cannot break your build (`v0.2.0` is for Bevy 0.20, `v0.1.0` for Bevy 0.19):
+cannot break your build (`v0.2.1` is the newest for Bevy 0.20, `v0.1.0` is for Bevy 0.19):
 
 ```toml
-spine2d-bevy = { git = "https://github.com/Lior-Dahapour/rust-spine2d", tag = "v0.2.0" }
+spine2d-bevy = { git = "https://github.com/Lior-Dahapour/rust-spine2d", tag = "v0.2.1" }
 ```
 
 The `showcase` example (`cargo run -p spine2d-bevy --example showcase`) plays the animations of the
