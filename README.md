@@ -33,33 +33,29 @@ examples from your own checkout of
 | [`spine2d-godot`](crates/spine2d-godot) | Godot 4.5+ extension with a `SpineSprite` node. See its [README](crates/spine2d-godot/README.md). |
 | [`spine2d-bevy`](crates/spine2d-bevy) | Bevy 0.20 plugin: spawn a `SpineSprite` and it is animated and drawn. See its [README](crates/spine2d-bevy/README.md). |
 
-## Bevy
+## Versions
 
-The Bevy plugin is not on crates.io. Use it as a git dependency, and pin a tag so a later change
-cannot break your build (`v0.2.1` is the newest for Bevy 0.20, `v0.1.0` is for Bevy 0.19):
+| Tag | Bevy | Godot | Spine |
+|---|---|---|---|
+| `v0.2.1` | 0.20 | 4.5 or newer | 4.3 |
+| `v0.2.0` | 0.20 | 4.5 or newer | 4.3 |
+| `v0.1.0` | 0.19 | 4.5 or newer | 4.3 |
+
+The crates are not on crates.io. Use them as a git dependency and pin a tag:
 
 ```toml
 spine2d-bevy = { git = "https://github.com/Lior-Dahapour/rust-spine2d", tag = "v0.2.1" }
 ```
 
-The `showcase` example (`cargo run -p spine2d-bevy --example showcase`) plays the animations of the
-Spine example skeletons. It needs your own copy of the spine-runtimes examples, which are not part of
-this repository: see the [README](crates/spine2d-bevy/README.md).
-
-## Platforms
-
-| Platform | `spine2d-core` and `spine2d-render` | Godot addon |
-|---|---|---|
-| macOS (arm64 and x86_64) | Built and tested on arm64 | Universal library, built by the GitHub workflow and locally. Tested on arm64 with Godot 4.7.1; the x86_64 half is built but not loaded on an Intel Mac |
-| Linux (x86_64 and arm64) | Plain Rust, no platform-specific code; not tested yet | x86_64 is built by the GitHub workflow, arm64 by `package.sh` on an ARM machine; neither has been tested yet |
-| Windows (x86_64) | Plain Rust, no platform-specific code; not tested yet | Built by the GitHub workflow; not tested yet |
-
-Everything so far was developed and tested on macOS arm64. The Linux and Windows instructions below
-are what should work on those systems; if something does not, please open an issue.
+The Bevy `showcase` example needs your own copy of the spine-runtimes examples, see the
+[Bevy README](crates/spine2d-bevy/README.md).
 
 ## Requirements and build
 
 You need a recent stable Rust toolchain ([rustup](https://rustup.rs)) and Git on every system.
+Everything was developed and tested on macOS arm64; the GitHub workflow builds the Godot addon for
+Linux and Windows too, but nobody has tested it there yet. If something does not work, please open
+an issue.
 
 | System | Also needed |
 |---|---|
@@ -79,11 +75,6 @@ cargo test --release --workspace
 `cargo test` needs nothing else: the tests that compare against the official C++ runtime skip
 themselves when their environment variables are not set (see [Testing](#testing)). To build the
 Godot addon, see the [Godot README](crates/spine2d-godot/README.md#install).
-
-The crates are not published on crates.io. To use them in your own project, depend on them from git
-or by path, for example
-`spine2d-core = { git = "https://github.com/Lior-Dahapour/rust-spine2d" }`. The Godot extension is
-built as an addon and is not used as a Rust dependency.
 
 ## Usage
 
@@ -194,59 +185,13 @@ What they cover:
 What they do not cover: `AnimationState` mix frames, event payloads and deform timelines are only
 checked by Rust unit tests.
 
-The C++ reference is built like an optimized plugin: `-O3 -flto -ffp-contract=off`. Fused
-multiply-add is switched off because it changes the last bit of a float. With link-time
-optimization the compiler merges the sine and cosine of the same angle into one call that rounds
-differently from two separate calls, and the Rust port does the same merge in optimized builds, so
-run the golden tests with `--release`; a debug build skips them.
+Run them with `--release`; a debug build skips them.
 
 ## Performance
 
-Measured against the official C++ runtime on an Apple M3 Pro. Both sides are release builds
-(C++ with `-O3 -flto -ffp-contract=off`, Rust with fat LTO and one codegen unit, no
-machine-specific flags), the runs go one after another and alternate between the two, and each
-number is the best of five. The checksum of the resulting skeleton poses (and of the draw data for
-the render crate) is identical on both sides for every skeleton listed. The ratio is C++ time
-divided by Rust time, so above 1 means the Rust port is faster. Skeletons are the Spine example
-exports, using their `-pro` files (`dragon` has only `-ess`).
-
-Core, per frame (`Skeleton::update_world_transform` after applying one looping animation), and the
-ratios for the other operations:
-
-| Skeleton | C++ ns | Rust ns | Per frame | Binary load | JSON load | Skeleton construction |
-|---|---|---|---|---|---|---|
-| spineboy | 1435 | 1442 | 0.99x | 1.33x | 0.52x | 3.38x |
-| raptor | 2620 | 2459 | 1.07x | 1.20x | 0.46x | 3.66x |
-| tank | 3862 | 4267 | 0.91x | 1.47x | 0.79x | 2.64x |
-| hero | 937 | 906 | 1.03x | 1.30x | 0.50x | 3.23x |
-| alien | 642 | 673 | 0.95x | 1.07x | 0.44x | 3.08x |
-| goblins | 576 | 525 | 1.10x | 1.19x | 0.55x | 3.03x |
-| coin | 277 | 248 | 1.11x | 1.28x | 0.75x | 2.58x |
-| mix-and-match | 2564 | 2757 | 0.93x | 0.99x | 0.45x | 3.57x |
-| owl | 1576 | 1449 | 1.09x | 1.26x | 0.51x | 2.74x |
-| dragon | 787 | 691 | 1.14x | 1.30x | 0.78x | 2.90x |
-| celestial-circus | 2337 | 2708 | 0.86x | 1.27x | 0.54x | 3.17x |
-
-- Per frame the port is level with C++: ahead on six skeletons, within a few percent on two, and
-  7 to 14 percent behind on celestial-circus, tank and mix-and-match. Tank spends roughly 40 percent
-  of its frame in one path constraint with 36 bones, where both runtimes do the same square roots,
-  arc tangents and sine/cosine pairs. The other two have not been profiled.
-- Loading a binary skeleton is up to 1.47x faster, and building a `Skeleton` from loaded data is
-  2.6x to 3.7x faster.
-- Loading JSON is 1.3x to 2.3x slower than C++ (`serde_json` builds a tree first). Loading happens
-  once, and the binary format is faster than C++.
-
-Render crate (draw data, bounds with clipping, and a bounding box hit test), the same method:
-
-| Measurement | Rust relative to C++ |
-|---|---|
-| Draw data | 1.08x to 1.27x faster on all ten skeletons |
-| Bounds | 1.12x to 1.33x faster |
-| Bounding box hit test | 1.18x to 4.93x faster |
-
-These are one machine and a throwaway benchmark script, so read differences of a few percent as
-noise. A repeatable frame-time comparison of the Godot extension with the official plugin is in
-[`godot-bench`](bench/godot-bench).
+Per frame the port is level with the official C++ runtime, and the Godot extension is 2.3x to 8.7x
+faster than the official plugin on scenes with 100 or more skeletons. Numbers and method are in
+[`bench/BENCH.md`](bench/BENCH.md).
 
 ## Credits
 
