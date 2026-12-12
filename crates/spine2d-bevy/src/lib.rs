@@ -125,11 +125,24 @@ impl Plugin for Spine2dPlugin {
         init_spine_resources(app.world_mut());
         app.init_asset::<SkeletonAsset>()
             .init_asset_loader::<SkeletonLoader>();
+        register_types(app);
         add_frame_systems(app);
         add_fixed_systems(app);
         #[cfg(feature = "render")]
         add_render_systems(app);
     }
+}
+
+/// Registers the reflected components, so inspectors and scenes can use them without Bevy's
+/// automatic registration.
+fn register_types(app: &mut App) {
+    app.register_type::<SpineSprite>()
+        .register_type::<SpineInitial>()
+        .register_type::<SpineUpdateMode>()
+        .register_type::<SpineFollow>()
+        .register_type::<SpineDrive>()
+        .register_type::<SpineLod>()
+        .register_type::<SpineBounds>();
 }
 
 /// The systems of skeletons that advance with the frame, in `PostUpdate`. Only the orderings that
@@ -361,5 +374,33 @@ mod tests {
             "the skeleton ran ahead of the clock: {last}"
         );
         assert!(last >= 54.0, "the skipped time was lost: {last}");
+    }
+
+    #[test]
+    fn registers_reflected_components() {
+        use std::any::TypeId;
+
+        use bevy::ecs::reflect::{AppTypeRegistry, ReflectComponent};
+
+        let mut app = App::new();
+        register_types(&mut app);
+
+        let registry = app.world().resource::<AppTypeRegistry>().read();
+        for (name, type_id) in [
+            ("SpineSprite", TypeId::of::<SpineSprite>()),
+            ("SpineInitial", TypeId::of::<SpineInitial>()),
+            ("SpineUpdateMode", TypeId::of::<SpineUpdateMode>()),
+            ("SpineFollow", TypeId::of::<SpineFollow>()),
+            ("SpineDrive", TypeId::of::<SpineDrive>()),
+            ("SpineLod", TypeId::of::<SpineLod>()),
+            ("SpineBounds", TypeId::of::<SpineBounds>()),
+        ] {
+            assert!(
+                registry
+                    .get_type_data::<ReflectComponent>(type_id)
+                    .is_some(),
+                "{name} is not registered as a reflected component"
+            );
+        }
     }
 }

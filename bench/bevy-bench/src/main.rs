@@ -121,7 +121,7 @@ fn setup(
         let mut entity = commands.spawn((
             SpineSprite(skeleton.clone()),
             SpineInitial {
-                animation: Some(scene.animation.as_str().into()),
+                animation: Some(scene.animation.clone().into()),
                 looping: true,
                 ..default()
             },

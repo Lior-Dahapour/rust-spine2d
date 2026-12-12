@@ -33,10 +33,14 @@
 //! loaded. The rest is private: change a skeleton through [`crate::Spine`], not through its
 //! components. Components only hold data; the systems of the plugin do the work.
 
+use std::borrow::Cow;
+
 use bevy::asset::Handle;
 use bevy::ecs::component::Component;
+use bevy::ecs::reflect::ReflectComponent;
+use bevy::reflect::std_traits::ReflectDefault;
+use bevy::reflect::Reflect;
 use bevy::transform::components::Transform;
-use smol_str::SmolStr;
 
 use crate::assets::SkeletonAsset;
 
@@ -46,7 +50,8 @@ use crate::assets::SkeletonAsset;
 /// The skeleton is created in the frame after the asset has loaded; until then the entity exists
 /// but draws nothing. To learn when the asset has loaded, listen to Bevy's
 /// `AssetEvent<SkeletonAsset>`.
-#[derive(Component, Clone, Debug)]
+#[derive(Component, Reflect, Clone, Debug)]
+#[reflect(Component, Clone, Debug)]
 #[require(Transform, SpineUpdateMode)]
 #[cfg_attr(
     feature = "render",
@@ -59,19 +64,23 @@ use crate::assets::SkeletonAsset;
 pub struct SpineSprite(pub Handle<SkeletonAsset>);
 
 /// What a skeleton does when it first appears. Read once, when the skeleton is created.
-#[derive(Component, Clone, Debug, Default, PartialEq)]
+///
+/// The names are a `Cow`, so a string literal is stored without allocating: `"walk".into()`.
+#[derive(Component, Reflect, Clone, Debug, Default, PartialEq)]
+#[reflect(Component, Default, Clone, Debug, PartialEq)]
 pub struct SpineInitial {
     /// Name of the skin to show. The default skin is used when `None`.
-    pub skin: Option<SmolStr>,
+    pub skin: Option<Cow<'static, str>>,
     /// Name of an animation to start on track 0.
-    pub animation: Option<SmolStr>,
+    pub animation: Option<Cow<'static, str>>,
     /// Whether that animation loops.
     pub looping: bool,
 }
 
 /// When a skeleton advances. It can be changed at any time; the skeleton picks the new mode up in
 /// the next frame.
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Component, Reflect, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[reflect(Component, Default, Clone, Debug, PartialEq)]
 pub enum SpineUpdateMode {
     /// Every rendered frame, by the frame time, in `PostUpdate`.
     #[default]
@@ -88,22 +97,23 @@ pub enum SpineUpdateMode {
 /// to the bone's world transform in skeleton space, keeping the child's own `z`, so a weapon or an
 /// effect under it moves with the animation. A name the skeleton does not have is logged and the
 /// component is removed.
-#[derive(Component, Clone, Debug, PartialEq, Eq)]
+#[derive(Component, Reflect, Clone, Debug, PartialEq, Eq)]
+#[reflect(Component, Clone, Debug, PartialEq)]
 pub enum SpineFollow {
     /// The bone called this.
-    Bone(SmolStr),
+    Bone(Cow<'static, str>),
     /// The bone that the slot called this is attached to.
-    Slot(SmolStr),
+    Slot(Cow<'static, str>),
 }
 
 impl SpineFollow {
     /// Follows the bone called `name`.
-    pub fn bone(name: impl Into<SmolStr>) -> Self {
+    pub fn bone(name: impl Into<Cow<'static, str>>) -> Self {
         SpineFollow::Bone(name.into())
     }
 
     /// Follows the bone that the slot called `name` is attached to.
-    pub fn slot(name: impl Into<SmolStr>) -> Self {
+    pub fn slot(name: impl Into<Cow<'static, str>>) -> Self {
         SpineFollow::Slot(name.into())
     }
 }
@@ -114,15 +124,16 @@ impl SpineFollow {
 /// the bone's world transform in skeleton space. The animation's own pose of that bone is replaced
 /// while the component is there. A name the skeleton does not have is logged and the component is
 /// removed.
-#[derive(Component, Clone, Debug, PartialEq, Eq)]
+#[derive(Component, Reflect, Clone, Debug, PartialEq, Eq)]
+#[reflect(Component, Clone, Debug, PartialEq)]
 pub struct SpineDrive {
     /// The name of the bone to place.
-    pub bone: SmolStr,
+    pub bone: Cow<'static, str>,
 }
 
 impl SpineDrive {
     /// Drives the bone called `bone`.
-    pub fn bone(bone: impl Into<SmolStr>) -> Self {
+    pub fn bone(bone: impl Into<Cow<'static, str>>) -> Self {
         SpineDrive { bone: bone.into() }
     }
 }

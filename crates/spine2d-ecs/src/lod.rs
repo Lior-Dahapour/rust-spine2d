@@ -37,10 +37,19 @@
 
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+#[cfg(feature = "reflect")]
+use bevy_ecs::reflect::ReflectComponent;
+#[cfg(feature = "reflect")]
+use bevy_reflect::{std_traits::ReflectDefault, Reflect};
 
 /// Opts a skeleton in to updating less often when it is small on screen, and tracks how it is
 /// doing so: the current interval, the time not yet used, and whether this frame updates it.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "reflect",
+    derive(Reflect),
+    reflect(Component, Default, Clone, Debug, PartialEq)
+)]
 pub struct SpineLod {
     full_rate_height: f32,
     max_interval: u32,

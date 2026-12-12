@@ -4053,7 +4053,6 @@ dependencies = [
  "bevy",
  "bytemuck",
  "serde",
- "smol_str 0.3.6",
  "spine2d-core",
  "spine2d-ecs",
  "spine2d-render",
@@ -4082,6 +4081,7 @@ version = "0.1.0"
 dependencies = [
  "bevy_derive",
  "bevy_ecs",
+ "bevy_reflect",
  "bevy_time",
  "crossbeam-channel",
  "glam 0.33.12",

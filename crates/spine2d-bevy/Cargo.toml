@@ -21,12 +21,11 @@ render = [
 [dependencies]
 spine2d-core = { path = "../spine2d-core", features = ["external-data"] }
 spine2d-render = { path = "../spine2d-render" }
-spine2d-ecs = { path = "../spine2d-ecs" }
+spine2d-ecs = { path = "../spine2d-ecs", features = ["reflect"] }
 bevy = { version = "0.20", default-features = false, features = ["bevy_asset", "std"] }
 thiserror = "2"
 bytemuck = { version = "1.4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
-smol_str = "0.3"
 tracing = "0.1"
 
 [dev-dependencies]

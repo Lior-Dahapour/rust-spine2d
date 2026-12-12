@@ -5,6 +5,10 @@ edition.workspace = true
 license-file = "../../LICENSE-SPINE"
 description = "Engine-independent ECS components and systems for the spine2d Spine 4.3 runtime"
 
+[features]
+# Derives Bevy's `Reflect` on the components an engine user works with: SpineLod and SpineBounds.
+reflect = ["dep:bevy_reflect", "bevy_ecs/bevy_reflect"]
+
 [dependencies]
 spine2d-core = { path = "../spine2d-core", features = ["external-data"] }
 spine2d-render = { path = "../spine2d-render" }
@@ -13,5 +17,6 @@ bevy_time = { version = "0.20", default-features = false, features = ["std"] }
 crossbeam-channel = "0.5"
 glam = "0.33"
 bevy_derive = "0.20"
+bevy_reflect = { version = "0.20", default-features = false, features = ["std"], optional = true }
 smol_str = "0.3"
 tracing = "0.1"

@@ -35,6 +35,10 @@
 
 use bevy_derive::{Deref, DerefMut};
 use bevy_ecs::component::Component;
+#[cfg(feature = "reflect")]
+use bevy_ecs::reflect::ReflectComponent;
+#[cfg(feature = "reflect")]
+use bevy_reflect::{std_traits::ReflectDefault, Reflect};
 use glam::{Affine2, Vec2};
 use smol_str::SmolStr;
 use spine2d_core::{AnimationState, BoneId, BonePose, Skeleton, SkeletonData, SlotId};
@@ -87,7 +91,15 @@ impl SpineAnimation {
 
 /// The bounding box of what the skeleton draws, in skeleton space. Add it to a skeleton entity to
 /// have it kept up to date; skeletons without it pay nothing.
+///
+/// With the `reflect` feature it is reflected as one opaque value: the box shows, but its fields
+/// cannot be edited through reflection.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Deref, DerefMut)]
+#[cfg_attr(
+    feature = "reflect",
+    derive(Reflect),
+    reflect(opaque, Component, Default, Clone, Debug, PartialEq)
+)]
 pub struct SpineBounds(pub(crate) Bounds);
 
 /// Present on every skeleton from its spawn. An engine flags it with `set_changed()` after it
