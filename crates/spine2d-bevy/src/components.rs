@@ -96,14 +96,21 @@ pub enum SpineUpdateMode {
 /// Spawn it as a child of a skeleton (`ChildOf`). Each frame the child's local `Transform` is set
 /// to the bone's world transform in skeleton space, keeping the child's own `z`, so a weapon or an
 /// effect under it moves with the animation. A name the skeleton does not have is logged and the
-/// component is removed.
+/// component is removed. An empty name, which is the default, waits until a name is set.
 #[derive(Component, Reflect, Clone, Debug, PartialEq, Eq)]
-#[reflect(Component, Clone, Debug, PartialEq)]
+#[reflect(Component, Default, Clone, Debug, PartialEq)]
 pub enum SpineFollow {
     /// The bone called this.
     Bone(Cow<'static, str>),
     /// The bone that the slot called this is attached to.
     Slot(Cow<'static, str>),
+}
+
+impl Default for SpineFollow {
+    /// A bone with no name yet.
+    fn default() -> Self {
+        SpineFollow::Bone(Cow::Borrowed(""))
+    }
 }
 
 impl SpineFollow {
@@ -123,9 +130,9 @@ impl SpineFollow {
 /// Spawn it as a child of a skeleton (`ChildOf`) and move the child's local `Transform`, which is
 /// the bone's world transform in skeleton space. The animation's own pose of that bone is replaced
 /// while the component is there. A name the skeleton does not have is logged and the component is
-/// removed.
-#[derive(Component, Reflect, Clone, Debug, PartialEq, Eq)]
-#[reflect(Component, Clone, Debug, PartialEq)]
+/// removed. An empty name, which is the default, waits until a name is set.
+#[derive(Component, Reflect, Clone, Debug, Default, PartialEq, Eq)]
+#[reflect(Component, Default, Clone, Debug, PartialEq)]
 pub struct SpineDrive {
     /// The name of the bone to place.
     pub bone: Cow<'static, str>,

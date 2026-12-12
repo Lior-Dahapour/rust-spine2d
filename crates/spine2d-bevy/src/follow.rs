@@ -99,6 +99,11 @@ pub(crate) fn create_followers(
     requests: Query<Waiting, Without<SpineFollower>>,
 ) {
     for (entity, request, parent, transform) in &requests {
+        // `|` in a `let` pattern binds `name` from whichever variant matches.
+        let (SpineFollow::Bone(name) | SpineFollow::Slot(name)) = request;
+        if name.is_empty() {
+            continue;
+        }
         let Ok((skeleton, key)) = skeletons.get(parent.parent()) else {
             continue;
         };
@@ -146,6 +151,9 @@ pub(crate) fn create_drivers(
     requests: Query<Driving, Without<SpineDriver>>,
 ) {
     for (entity, request, parent, transform) in &requests {
+        if request.bone.is_empty() {
+            continue;
+        }
         let Some(asset) = skeletons
             .get(parent.parent())
             .ok()
@@ -261,6 +269,38 @@ mod tests {
         let entity = app.world().entity(follower);
         assert!(!entity.contains::<SpineFollow>());
         assert!(!entity.contains::<SpineFollower>());
+    }
+
+    #[test]
+    fn empty_names_wait_until_a_name_is_set() {
+        let mut app = app();
+        let skeleton = spawn_rig(&mut app, ());
+        let follower = child(
+            &mut app,
+            skeleton,
+            SpineFollow::default(),
+            Transform::default(),
+        );
+        let driver = child(
+            &mut app,
+            skeleton,
+            SpineDrive::default(),
+            Transform::default(),
+        );
+        app.update();
+        assert!(app.world().entity(follower).contains::<SpineFollow>());
+        assert!(app.world().entity(driver).contains::<SpineDrive>());
+
+        app.world_mut()
+            .entity_mut(follower)
+            .insert(SpineFollow::slot("hand"));
+        app.world_mut()
+            .entity_mut(driver)
+            .insert(SpineDrive::bone("target"));
+        app.update();
+
+        assert_eq!(translation(&app, follower), Vec2::new(10.0, 0.0));
+        assert!(app.world().entity(driver).contains::<SpineDriver>());
     }
 
     #[test]
