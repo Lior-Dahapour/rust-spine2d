@@ -7,7 +7,7 @@ license-file = "../../LICENSE-SPINE"
 description = "Engine-agnostic core of the Spine 4.3 runtime (skeleton, poses, animation)"
 
 [dependencies]
-glam = "0.33"
+glam = { version = "0.33", default-features = false, features = ["std"] }
 rustc-hash = "2"
 serde_json = { version = "1.0.13", features = ["preserve_order", "arbitrary_precision"] }
 slotmap = "1"

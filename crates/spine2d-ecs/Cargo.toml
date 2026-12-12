@@ -15,7 +15,7 @@ spine2d-render = { path = "../spine2d-render" }
 bevy_ecs = { version = "0.20", default-features = false, features = ["std"] }
 bevy_time = { version = "0.20", default-features = false, features = ["std"] }
 crossbeam-channel = "0.5"
-glam = "0.33"
+glam = { version = "0.33", default-features = false, features = ["std"] }
 bevy_derive = "0.20"
 bevy_reflect = { version = "0.20", default-features = false, features = ["std"], optional = true }
 smol_str = "0.3"
