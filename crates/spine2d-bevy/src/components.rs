@@ -50,8 +50,8 @@ use crate::assets::SkeletonAsset;
 /// The skeleton is created in the frame after the asset has loaded; until then the entity exists
 /// but draws nothing. To learn when the asset has loaded, listen to Bevy's
 /// `AssetEvent<SkeletonAsset>`.
-#[derive(Component, Reflect, Clone, Debug)]
-#[reflect(Component, Clone, Debug)]
+#[derive(Component, Reflect, Clone, Debug, Default)]
+#[reflect(Component, Default, Clone, Debug)]
 #[require(Transform, SpineUpdateMode)]
 #[cfg_attr(
     feature = "render",
