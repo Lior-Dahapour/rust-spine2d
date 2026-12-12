@@ -37,6 +37,7 @@ examples from your own checkout of
 
 | Tag | Bevy | Godot | Spine |
 |---|---|---|---|
+| `v0.3.1` | 0.20 | 4.5 or newer | 4.3 |
 | `v0.3.0` | 0.20 | 4.5 or newer | 4.3 |
 | `v0.2.1` | 0.20 | 4.5 or newer | 4.3 |
 | `v0.2.0` | 0.20 | 4.5 or newer | 4.3 |
@@ -45,7 +46,7 @@ examples from your own checkout of
 The crates are not on crates.io. Use them as a git dependency and pin a tag:
 
 ```toml
-spine2d-bevy = { git = "https://github.com/Lior-Dahapour/rust-spine2d", tag = "v0.3.0" }
+spine2d-bevy = { git = "https://github.com/Lior-Dahapour/rust-spine2d", tag = "v0.3.1" }
 ```
 
 The Bevy `showcase` example needs your own copy of the spine-runtimes examples, see the
